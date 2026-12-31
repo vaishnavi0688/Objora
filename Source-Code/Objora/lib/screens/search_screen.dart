@@ -1,6 +1,44 @@
 import 'package:flutter/material.dart';
 import '../models/heritage_object.dart';
 
+/// Model for storing recent search queries
+class RecentSearches {
+  static const _key = 'recent_searches';
+  static const _maxItems = 5;
+
+  /// Add a search query to the recent list
+  static void add(String query) {
+    if (query.isEmpty) return;
+    
+    final sharedPrefs = SharedPreferences.getInstanceSync();
+    var searches = sharedPrefs.getStringList(_key) ?? [];
+    
+    // Remove if already exists (to move to front)
+    searches.removeWhere((s) => s.toLowerCase() == query.toLowerCase());
+    
+    // Add to front
+    searches.insert(0, query);
+    
+    // Keep only max items
+    searches.removeLastWhere((s) => searches.indexOf(s) >= _maxItems);
+    
+    sharedPrefs.setStringList(_key, searches);
+  }
+
+  /// Get all recent searches
+  static List<String> getAll() {
+    final sharedPrefs = SharedPreferences.getInstanceSync();
+    return sharedPrefs.getStringList(_key) ?? [];
+  }
+
+  /// Clear all recent searches
+  static void clear() {
+    final sharedPrefs = SharedPreferences.getInstanceSync();
+    sharedPrefs.remove(_key);
+  }
+}
+
+/// Search screen for heritage objects
 class SearchScreen extends StatefulWidget {
   const SearchScreen({super.key});
 
@@ -13,73 +51,93 @@ class _SearchScreenState extends State<SearchScreen> {
   final List<HeritageObject> _allObjects = _loadSampleObjects();
   List<HeritageObject> _searchResults = [];
   bool _isSearching = false;
+  List<String> _recentSearches = [];
 
   @override
   void initState() {
     super.initState();
+    _loadRecentSearches();
     _searchResults = _allObjects;
     _controller.addListener(_onControllerChanged);
   }
 
+  void _loadRecentSearches() {
+    _recentSearches = RecentSearches.getAll();
+    setState(() {});
+  }
+
   List<HeritageObject> _loadSampleObjects() {
     return const [
-      HeritageObject(
+      HeritageObject.fromAsset(
         id: '1',
         name: 'Ancient Egyptian Statue',
         category: 'Archaeology',
-        era: 'New Kingdom',
+        origin: 'Ancient Egypt',
+        historicalPeriod: 'New Kingdom',
+        material: 'Limestone',
         location: 'Louvre Museum, Paris',
         imagePath: 'assets/images/egyptian_statue.png',
         description:
-            'A limestone statue of a pharaoh from the 18th dynasty.',
+            'A limestone statue of a pharaoh from the 18th dynasty, representing the height of Egyptian artistry.',
       ),
-      HeritageObject(
+      HeritageObject.fromAsset(
         id: '2',
         name: 'Roman Mosaic',
         category: 'Mosaic',
-        era: 'Imperial Roman',
+        origin: 'Roman Empire',
+        historicalPeriod: 'Imperial Roman',
+        material: 'Tile and Stone',
         location: 'Capitol Museum, Rome',
         imagePath: 'assets/images/roman_mosaic.png',
         description:
-            'Intricate mosaic floor depicting daily life in ancient Rome.',
+            'Intricate mosaic floor depicting scenes from daily life and mythology in ancient Rome.',
       ),
-      HeritageObject(
+      HeritageObject.fromAsset(
         id: '3',
         name: 'Viking Sword',
-        category: 'Weaponry',
-        era: 'Viking Age',
+        category: 'Historical Weapons',
+        origin: 'Viking culture',
+        historicalPeriod: 'Viking Age',
+        material: 'Iron and Steel',
         location: 'Historical Museum, Oslo',
         imagePath: 'assets/images/viking_sword.png',
         description:
-            'A beautifully forged Viking double-edged sword.',
+            'A beautifully forged Viking double-edged sword, symbolizing the martial culture of the Norse.',
       ),
-      HeritageObject(
+      HeritageObject.fromAsset(
         id: '4',
         name: 'Chinese Porcelain',
-        category: 'Ceramics',
-        era: 'Ming Dynasty',
+        category: 'Pottery',
+        origin: 'Ming Dynasty',
+        historicalPeriod: 'Ming Dynasty',
+        material: 'Porcelain',
         location: 'British Museum, London',
         imagePath: 'assets/images/chinese_porcelain.png',
         description:
-            'Delicate porcelain vase with hand-painted dragon motifs.',
+            'Delicate porcelain vase with hand-painted dragon motifs, showcasing Ming craftsmanship.',
       ),
     ];
   }
 
-  void _onControllerChanged() {
+  void _onControllerChanged() async {
     final query = _controller.text.toLowerCase();
     setState(() {
       if (query.isEmpty) {
         _searchResults = _allObjects;
+        // Show recent searches when not searching
       } else {
         _searchResults = _allObjects.where((obj) {
           return obj.name.toLowerCase().contains(query) ||
               obj.category.toLowerCase().contains(query) ||
-              obj.era.toLowerCase().contains(query) ||
+              obj.historicalPeriod.toLowerCase().contains(query) ||
               obj.location.toLowerCase().contains(query);
         }).toList();
       }
     });
+    
+    // Add to recent searches
+    await RecentSearches.add(_controller.text);
+    _loadRecentSearches();
   }
 
   void _clearSearch() {
@@ -139,7 +197,16 @@ class _SearchScreenState extends State<SearchScreen> {
                   icon: const Icon(Icons.clear),
                   onPressed: _clearSearch,
                 )
-              : null,
+              : _recentSearches.isNotEmpty
+                  ? IconButton(
+                      icon: const Icon(Icons.history),
+                      tooltip: 'Recent searches',
+                      onPressed: () {
+                        // Show recent searches dropdown (could implement full sheet)
+                        setState(() {});
+                      },
+                    )
+                  : null,
           filled: true,
           fillColor: colorScheme.surface,
           border: OutlineInputBorder(
@@ -154,41 +221,72 @@ class _SearchScreenState extends State<SearchScreen> {
     );
   }
 
+  Widget _buildRecentSearchesChipList(BuildContext context) {
+    if (_recentSearches.isEmpty) return const SizedBox.shrink();
+    
+    return Wrap(
+      spacing: 8.0,
+      runSpacing: 8.0,
+      children: _recentSearches.map((search) {
+        return FilterChip(
+          label: Text(search),
+          selected: false,
+          onSelected: (bool selected) {
+            _controller.text = search;
+            _onControllerChanged();
+          },
+          backgroundColor: colorScheme.surface,
+          selectedColor: colorScheme.primary.withOpacity(0.1),
+          checkmarkColor: colorScheme.primary,
+          materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        );
+      }).toList(),
+    );
+  }
+
   Widget _buildSearchResults() {
-    return ListView.builder(
-      padding: const EdgeInsets.all(16.0),
-      itemCount: _searchResults.length,
-      itemBuilder: (context, index) {
-        final obj = _searchResults[index];
-        return Card(
-          elevation: 2,
-          margin: const EdgeInsets.only(bottom: 12),
-          child: ListTile(
-            contentPadding: const EdgeInsets.all(12),
-            leading: Container(
-              width: 56,
-              height: 56,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(12),
-                image: DecorationImage(
-                  image: AssetImage(obj.imagePath),
-                  fit: BoxFit.cover,
+    return Column(
+      children: [
+        // Recent searches section if no results or alongside
+        _buildRecentSearchesChipList(context),
+        Expanded(
+          child: ListView.builder(
+            padding: const EdgeInsets.all(16.0),
+            itemCount: _searchResults.length,
+            itemBuilder: (context, index) {
+              final obj = _searchResults[index];
+              return Card(
+                elevation: 2,
+                margin: const EdgeInsets.only(bottom: 12),
+                child: ListTile(
+                  contentPadding: const EdgeInsets.all(12),
+                  leading: Container(
+                    width: 56,
+                    height: 56,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(12),
+                      image: DecorationImage(
+                        image: AssetImage(obj.imagePath),
+                        fit: BoxFit.cover,
+                      ),
+                    ),
+                  ),
+                  title: Text(
+                    obj.name,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w600,
+                      fontSize: 16,
+                    ),
+                  ),
+                  onTap: () {
+                    // Navigate to detail screen
+                  },
                 ),
-              ),
-            ),
-            title: Text(
-              obj.name,
-              style: const TextStyle(
-                fontWeight: FontWeight.w600,
-                fontSize: 16,
-              ),
-            ),
-            onTap: () {
-              // Navigate to detail screen
+              );
             },
           ),
-        );
-      },
+        ),
+      ],
     );
   }
 
@@ -218,6 +316,19 @@ class _SearchScreenState extends State<SearchScreen> {
               color: Theme.of(context).colorScheme.onSurfaceVariant,
             ),
           ),
+          const SizedBox(height: 8),
+          // Show recent searches even on no results
+          if (_recentSearches.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 8.0),
+              child: Text(
+                'Recent searches: ${_recentSearches.join(', ')}',
+                style: TextStyle(
+                  fontSize: 12,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ),
         ],
       ),
     );
