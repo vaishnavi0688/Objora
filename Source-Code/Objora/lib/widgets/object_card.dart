@@ -2,11 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import '../screens/object_detail_screen.dart';
 import '../models/heritage_object.dart';
+import '../preferences.dart';
 
 /// A card displaying a heritage object with image, title, and category.
 /// Supports both local asset images and network URLs with proper
 /// loading indicators and error handling via [cached_network_image].
-/// Tapping the card navigates to [ObjectDetailScreen] with the object's details.
+/// Tapping the heart icon toggles favorite status.
 class ObjectCard extends StatelessWidget {
   final HeritageObject object;
 
@@ -15,10 +16,42 @@ class ObjectCard extends StatelessWidget {
     required this.object,
   });
 
+  /// Get the current favorite status from local storage
+  Future<bool> _getIsFavorite() async {
+    return await Preferences.isFavorite(object.id);
+  }
+
+  /// Toggle favorite status (add or remove from favorites)
+  Future<void> _toggleFavorite(BuildContext context) async {
+    final isCurrentlyFavorite = await _getIsFavorite();
+
+    if (isCurrentlyFavorite) {
+      await Preferences.removeFavorite(object.id);
+    } else {
+      await Preferences.addFavorite(object.id);
+    }
+
+    // Refresh the UI by rebuilding the parent widget
+    // We use ScaffoldMessenger to show feedback
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          isCurrentlyFavorite
+              ? 'Removed from favorites'
+              : 'Added to favorites',
+        ),
+        duration: const Duration(seconds: 1),
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(8),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
+    final colorScheme = Theme.of(context).colorScheme;
 
     return Card(
       elevation: 2,
@@ -43,52 +76,84 @@ class ObjectCard extends StatelessWidget {
             children: [
               // Image with cached network image support
               Expanded(
-                child: object.isNetworkImage
-                    ? // Network image with loading and error handling
-                      CachedNetworkImage(
-                        imageUrl: object.imagePath,
-                        placeholder: (context, url) => Container(
-                          width: double.infinity,
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(12),
-                            color: colorScheme.surfaceVariant,
-                          ),
-                          child: const Center(
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              valueColor:
-                                  AlwaysStoppedAnimation<Color>(colorScheme.primary),
+                child: FutureBuilder<bool>(
+                  future: _getIsFavorite(),
+                  builder: (context, snapshot) {
+                    final isFavorite = snapshot.data ?? false;
+                    return object.isNetworkImage
+                        ? // Network image with loading and error handling
+                          CachedNetworkImage(
+                            imageUrl: object.imagePath,
+                            placeholder: (context, url) => Container(
+                              width: double.infinity,
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(12),
+                                color: colorScheme.surfaceVariant,
+                              ),
+                              child: const Center(
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  valueColor:
+                                      AlwaysStoppedAnimation<Color>(colorScheme.primary),
+                                ),
+                              ),
                             ),
-                          ),
-                        ),
-                        errorWidget: (context, url, error) => Container(
-                          width: double.infinity,
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(12),
-                            color: colorScheme.error,
-                          ),
-                          child: const Center(
-                            child: Icon(
-                              Icons.broken_image,
-                              size: 40,
-                              color: Colors.white,
+                            errorWidget: (context, url, error) => Container(
+                              width: double.infinity,
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(12),
+                                color: colorScheme.error,
+                              ),
+                              child: const Center(
+                                child: Icon(
+                                  Icons.broken_image,
+                                  size: 40,
+                                  color: Colors.white,
+                                ),
+                              ),
                             ),
-                          ),
-                        ),
-                        fit: BoxFit.cover,
-                      )
-                    : // Local asset image
-                      Container(
-                        width: double.infinity,
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(12),
-                          color: colorScheme.surfaceVariant,
-                          image: DecorationImage(
-                            image: AssetImage(object.imagePath),
                             fit: BoxFit.cover,
-                          ),
-                        ),
+                          )
+                        : // Local asset image
+                          Container(
+                            width: double.infinity,
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(12),
+                              color: colorScheme.surfaceVariant,
+                              image: DecorationImage(
+                                image: AssetImage(object.imagePath),
+                                fit: BoxFit.cover,
+                              ),
+                            ),
+                          );
+                  },
+                ),
+              ),
+              const SizedBox(height: 8),
+              // Heart icon button for favorites
+              Align(
+                alignment: Alignment.topRight,
+                child: FutureBuilder<bool>(
+                  future: _getIsFavorite(),
+                  builder: (context, snapshot) {
+                    final isFavorite = snapshot.data ?? false;
+                    return IconButton(
+                      icon: Icon(
+                        isFavorite
+                            ? Icons.favorite
+                            : Icons.favorite_border,
+                        color: isFavorite
+                            ? Color(0xFF6A1B9A) // Purple when favorited
+                            : colorScheme.onSurfaceVariant,
+                        size: 24,
                       ),
+                      onPressed: () => _toggleFavorite(context),
+                      tooltip: isFavorite
+                          ? 'Remove from favorites'
+                          : 'Add to favorites',
+                    );
+                  },
+                ),
               ),
               const SizedBox(height: 8),
               // Title

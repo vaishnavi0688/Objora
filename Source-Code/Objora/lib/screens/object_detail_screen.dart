@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import '../models/heritage_object.dart';
+import '../preferences.dart';
 
 /// Detailed information page for a heritage object.
 /// Shows:
@@ -17,7 +18,7 @@ class ObjectDetailScreen extends StatefulWidget {
   });
 
   @override
-  State<ObjectDetailScreen> createState() => _ObjectDetailScreenState();
+  State<ObjectDetailScreen> createState() => _ObjectDetailScreenState;
 }
 
 class _ObjectDetailScreenState extends State<ObjectDetailScreen>
@@ -25,6 +26,8 @@ class _ObjectDetailScreenState extends State<ObjectDetailScreen>
   // Animation controller for hero transition
   late final AnimationController _controller;
   late final Animation<double> _animation;
+  // Favorite state - loaded asynchronously
+  late Future<bool> _isFavoriteFuture;
 
   @override
   void initState() {
@@ -34,7 +37,7 @@ class _ObjectDetailScreenState extends State<ObjectDetailScreen>
       vsync: this,
     );
     _animation = Tween<double>(begin: 0, end: 1).animate(_controller);
-    _controller.forward();
+    _isFavoriteFuture = Preferences.isFavorite(widget.object.id);
   }
 
   @override
@@ -46,7 +49,6 @@ class _ObjectDetailScreenState extends State<ObjectDetailScreen>
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Scaffold(
       // App bar with title and back button - no bottom navigation bar on detail screen
@@ -66,18 +68,38 @@ class _ObjectDetailScreenState extends State<ObjectDetailScreen>
           },
         ),
         actions: [
-          IconButton(
-            icon: Icon(
-              // Show favorite state - for now use border icon
-              Icons.favorite_border,
-              color: colorScheme.primary,
-            ),
-            tooltip: 'Toggle favorite',
-            onPressed: () {
-              // TODO: Implement favorite toggle
-              // setState(() {
-              //   _isFavorite = !_isFavorite;
-              // });
+          // Favorite toggle button - will show based on future value
+          FutureBuilder<bool>(
+            future: _isFavoriteFuture,
+            builder: (context, snapshot) {
+              final isFavorite = snapshot.data ?? false;
+              return IconButton(
+                icon: Icon(
+                  isFavorite ? Icons.favorite : Icons.favorite_border,
+                  color: isFavorite ? Color(0xFF6A1B9A) : colorScheme.primary,
+                ),
+                tooltip: isFavorite ? 'Remove from favorites' : 'Add to favorites',
+                onPressed: () async {
+                  await Preferences.toggleFavorite(widget.object);
+                  // Refresh the favorite state by re-fetching
+                  setState(() {
+                    _isFavoriteFuture = Preferences.isFavorite(widget.object.id);
+                  });
+                  // Show feedback
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        isFavorite ? 'Removed from favorites' : 'Added to favorites',
+                      ),
+                      duration: const Duration(seconds: 1),
+                      behavior: SnackBarBehavior.floating,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                    ),
+                  );
+                },
+              );
             },
           ),
         ],
@@ -273,33 +295,53 @@ class _ObjectDetailScreenState extends State<ObjectDetailScreen>
 
   /// Build favorite toggle button
   Widget _buildFavoriteButton(BuildContext context) {
-    return SizedBox(
-      width: double.infinity,
-      height: 50,
-      child: ElevatedButton.icon(
-        icon: const Icon(Icons.favorite_border),
-        label: const Text('Add to Favorites'),
-        style: ElevatedButton.styleFrom(
-          backgroundColor: Color(0xFF6A1B9A),
-          foregroundColor: Colors.white,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-          ),
-        ),
-        onPressed: () {
-          // TODO: Implement favorite toggle
-          // Could use shared_preferences or hive to persist state
-          // setState(() {
-          //   _isFavorite = !_isFavorite;
-          // });
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Added to favorites!'),
-              duration: Duration(seconds: 1),
+    return FutureBuilder<bool>(
+      future: _isFavoriteFuture,
+      builder: (context, snapshot) {
+        final isFavorite = snapshot.data ?? false;
+        return SizedBox(
+          width: double.infinity,
+          height: 50,
+          child: ElevatedButton.icon(
+            icon: Icon(
+              isFavorite ? Icons.favorite : Icons.favorite_border,
+              color: isFavorite ? Color(0xFF6A1B9A) : null,
             ),
-          );
-        },
-      ),
+            label: Text(
+              isFavorite ? 'Remove from favorites' : 'Add to favorites',
+              style: const TextStyle(
+                color: Colors.white,
+              ),
+            ),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: isFavorite ? Color(0xFF6A1B9A) : Color(0xFFE8E8E8),
+              foregroundColor: Colors.black87,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+            ),
+            onPressed: () async {
+              await Preferences.toggleFavorite(widget.object);
+              // Refresh the favorite state by re-fetching
+              setState(() {
+                _isFavoriteFuture = Preferences.isFavorite(widget.object.id);
+              });
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text(
+                    isFavorite ? 'Removed from favorites' : 'Added to favorites',
+                  ),
+                  duration: const Duration(seconds: 1),
+                  behavior: SnackBarBehavior.floating,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                ),
+              );
+            },
+          ),
+        );
+      },
     );
   }
 }
