@@ -3,6 +3,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import '../screens/object_detail_screen.dart';
 import '../models/heritage_object.dart';
 import '../preferences.dart';
+import '../widgets/page_transition.dart';
 
 /// A card displaying a heritage object with image, title, and category.
 /// Supports both local asset images and network URLs with proper
@@ -64,7 +65,7 @@ class ObjectCard extends StatelessWidget {
           // Navigate to detail screen with the object's data
           Navigator.push(
             context,
-            MaterialPageRoute(
+            PageTransition.materialPageRoute(
               builder: (_) => ObjectDetailScreen(object: object),
             ),
           );
