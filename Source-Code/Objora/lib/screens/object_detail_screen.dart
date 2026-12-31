@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import '../models/heritage_object.dart';
 import '../preferences.dart';
+import 'full_screen_image_viewer.dart';
 
 /// Detailed information page for a heritage object.
 /// Shows:
@@ -68,6 +70,11 @@ class _ObjectDetailScreenState extends State<ObjectDetailScreen>
           },
         ),
         actions: [
+          IconButton(
+            icon: Icon(Icons.share, color: colorScheme.primary),
+            tooltip: 'Share heritage object',
+            onPressed: () => _showShareSheet(context),
+          ),
           // Favorite toggle button - will show based on future value
           FutureBuilder<bool>(
             future: _isFavoriteFuture,
@@ -195,10 +202,20 @@ class _ObjectDetailScreenState extends State<ObjectDetailScreen>
 
   /// Build hero image with smooth transition and cached image loading
   Widget _buildHeroImage(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      height: 250,
-      child: ClipRRect(
+    return GestureDetector(
+      onTap: () {
+        Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) => FullScreenImageViewer(
+              objects: [widget.object],
+            ),
+          ),
+        );
+      },
+      child: Container(
+        width: double.infinity,
+        height: 250,
+        child: ClipRRect(
         borderRadius: const BorderRadius.vertical(
           bottom: Radius.circular(24),
         ),
@@ -255,6 +272,7 @@ class _ObjectDetailScreenState extends State<ObjectDetailScreen>
                 ),
               ),
       ),
+      ),
     );
   }
 
@@ -290,6 +308,92 @@ class _ObjectDetailScreenState extends State<ObjectDetailScreen>
           ),
         ),
       ],
+    );
+  }
+
+  /// Format heritage object details for sharing.
+  String _buildShareText() {
+    final obj = widget.object;
+    return '${obj.name}\n'
+        'Category: ${obj.category}\n'
+        'Origin: ${obj.origin}\n'
+        'Period: ${obj.historicalPeriod}\n'
+        'Material: ${obj.material}\n'
+        'Location: ${obj.location}\n\n'
+        '${obj.description}';
+  }
+
+  /// Show a bottom sheet allowing users to preview and copy/share object details.
+  void _showShareSheet(BuildContext context) {
+    final shareText = _buildShareText();
+    final colorScheme = Theme.of(context).colorScheme;
+
+    showModalBottomSheet(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (sheetContext) {
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'Share ${widget.object.name}',
+                style: const TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: colorScheme.surfaceContainerHighest,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                constraints: const BoxConstraints(maxHeight: 200),
+                child: SingleChildScrollView(
+                  child: Text(
+                    shareText,
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: colorScheme.onSurface,
+                      height: 1.4,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              ElevatedButton.icon(
+                icon: const Icon(Icons.copy),
+                label: const Text('Copy & Share Info'),
+                onPressed: () async {
+                  await Clipboard.setData(ClipboardData(text: shareText));
+                  if (!context.mounted) return;
+                  Navigator.of(sheetContext).pop();
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text(
+                        'Heritage object info copied! Ready to paste and share.',
+                      ),
+                      behavior: SnackBarBehavior.floating,
+                    ),
+                  );
+                },
+                style: ElevatedButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 

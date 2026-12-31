@@ -5,6 +5,7 @@ import 'categories_screen.dart';
 import 'favorites_screen.dart';
 import 'historical_timeline_screen.dart';
 import 'country_exploration_screen.dart';
+import 'indian_heritage_screen.dart';
 import 'profile_screen.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -447,6 +448,11 @@ class _HomeScreenState extends State<HomeScreen> {
           icon: Icon(Icons.landscape),
           selectedIcon: Icon(Icons.landscape_rounded),
           label: 'Countries',
+        ),
+        NavigationDestination(
+          icon: Icon(Icons.dashboard),
+          selectedIcon: Icon(Icons.dashboard),
+          label: 'Indian Heritage',
         ),
         NavigationDestination(
           icon: Icon(Icons.person_outlined),
