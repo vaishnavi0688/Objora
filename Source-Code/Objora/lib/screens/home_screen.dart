@@ -3,6 +3,7 @@ import 'widgets/object_card.dart';
 import '../models/heritage_object.dart';
 import 'categories_screen.dart';
 import 'favorites_screen.dart';
+import 'historical_timeline_screen.dart';
 import 'profile_screen.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -437,6 +438,11 @@ class _HomeScreenState extends State<HomeScreen> {
           label: 'Favorites',
         ),
         NavigationDestination(
+          icon: Icon(Icons.history),
+          selectedIcon: Icon(Icons.history_rounded),
+          label: 'Timeline',
+        ),
+        NavigationDestination(
           icon: Icon(Icons.person_outlined),
           selectedIcon: Icon(Icons.person),
           label: 'Profile',
@@ -465,6 +471,9 @@ class _HomeScreenState extends State<HomeScreen> {
         _body = const FavoritesScreen();
         break;
       case 3:
+        _body = const HistoricalTimelineScreen();
+        break;
+      case 4:
         _body = const ProfileScreen();
         break;
       default:
@@ -479,6 +488,8 @@ class _HomeScreenState extends State<HomeScreen> {
       _appBar = _buildOtherAppBar('Categories', colorScheme);
     } else if (_selectedIndex == 2) {
       _appBar = _buildOtherAppBar('Favorites', colorScheme);
+    } else if (_selectedIndex == 3) {
+      _appBar = _buildOtherAppBar('Timeline', colorScheme);
     } else {
       _appBar = _buildOtherAppBar('Profile', colorScheme);
     }
